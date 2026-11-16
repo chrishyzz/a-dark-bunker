@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Dark Bunker</title>
+<style>
+:root{--bg:#fff;--fg:#000;--dim:#777;--red:#a00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0b0b;--fg:#ddd;--dim:#777;--red:#e55}}
+:root[data-theme="dark"]{--bg:#0b0b0b;--fg:#ddd;--dim:#777;--red:#e55}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:"Times New Roman",Times,serif;font-size:21px;line-height:1.5}
+#w{max-width:560px;margin:0 auto;padding:28px 18px 140px}
+h1{font-size:19px;letter-spacing:.2em;font-weight:normal;text-transform:uppercase;border-bottom:1px solid var(--fg);padding-bottom:8px;margin:0 0 20px}
+p{margin:0 0 14px}
+.f{animation:f 1.4s ease both}@keyframes f{from{opacity:0}to{opacity:1}}
+.q{font-style:italic}.me{color:var(--dim)}.n{color:var(--dim)}.x{color:var(--red);font-weight:bold}
+.w{color:var(--dim);font-size:18px}
+#st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:1px solid var(--dim);border-radius:12px;padding:14px 8px;margin:0 0 20px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;text-align:center}
+#st .stat{min-width:0;padding:2px}
+#st .stat-value{display:block;color:var(--fg);font-size:clamp(32px,calc(8vw + 4px),46px);line-height:1.1;font-weight:normal;font-variant-numeric:tabular-nums}
+#st .stat-label{display:block;margin-top:8px;color:var(--fg);font-size:clamp(17px,calc(3.8vw + 4px),22px);line-height:1.2;font-weight:normal;text-transform:uppercase}
+#st .stat-detail{display:block;margin-top:5px;color:var(--dim);font-size:clamp(16px,calc(3.5vw + 4px),20px);line-height:1.2}
+#stage{min-height:calc(100vh - 260px);min-height:calc(100svh - 260px);display:flex;flex-direction:column;justify-content:center}#log .out{animation:o .9s ease forwards}
+.seg{cursor:pointer;animation:f 1.4s ease both}.seg.out{animation:o .9s ease forwards}@keyframes o{to{opacity:0}}.hint{opacity:0;animation:f 1s ease 2.5s both}.seg:hover .hint{color:var(--fg)}
+.big{font-size:clamp(28px,calc(6.5vw + 4px),40px);line-height:1.3;text-align:center;font-weight:normal;color:var(--fg);margin:0 0 28px}.title{font-size:clamp(36px,calc(9vw + 4px),68px);letter-spacing:.14em;text-align:center;font-weight:normal;text-transform:uppercase;color:var(--red);margin:10px 0 30px}.slow{animation-duration:2.8s}
+button{display:block;width:100%;text-align:left;font:inherit;color:var(--fg);background:none;border:1px solid var(--fg);padding:7px 12px;margin:0 0 8px;cursor:pointer}
+button:hover,button:active{background:var(--fg);color:var(--bg)}
+button.wait-skip{width:auto;margin:12px auto 0;padding:4px 12px;border:0;text-align:center}
+button.wait-skip:hover,button.wait-skip:active{background:none;color:var(--fg);text-decoration:underline}
+#countdown{text-align:center;max-width:560px;margin:0 auto;padding:24px 8px}
+.wait-message{max-width:34ch;margin:0 auto 28px;font-size:clamp(24px,calc(4.8vw + 4px),32px);line-height:1.35}
+.wait-timer{margin:0;font-size:clamp(46px,calc(12vw + 4px),80px);line-height:1.05;letter-spacing:.04em;font-variant-numeric:tabular-nums;font-weight:normal}
+#devtools{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--dim);background:var(--bg);font:15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;opacity:.88}
+#devtools button,#devtools select{display:inline-block;width:auto;max-width:60vw;margin:0;padding:4px 6px;border:1px solid var(--dim);font:inherit}
+#devtools button:disabled{opacity:.5;cursor:default}
+#dev-status{flex:1 0 100%;color:var(--red)}
+</style></head><body><div id="w"><h1>A Dark Bunker</h1><div id="st"></div><div id="stage"><div id="log"></div><div id="act"></div></div></div>
+<script>
+// node: [text, question, options, wait]. option: "label" | [label, note, fatal]
+const NUKE="They fire back and it’s game over.";
+const S=[
+["The bunker is dark. A light flickers on your desk.","Adjust or ignore?",["Adjust","Ignore"]],
+["One of the generals sitting across from you leans in: “Sir, the situation is serious. We hope we have your full attention. How shall we respond to enemy movement of troops on our border?”","We will respond in the strongest possible terms, with a...",["Letter","Send in a spy","Move our troops in response","Declaration of war","Immediately fire the nukes"]],
+["“Sir, considering everything that is at stake, are you sure?”","___ is my final decision!",["Letter","Send in a spy","Move our troops in response",["Immediately fire the nukes",NUKE,1]],"Wait 5 minutes"],
+["You take the elevator back up to the surface and walk across the sunny courtyard to your regular office. Aside from a few extra motorcycles trailing your motorcade, the city looks completely normal—people are buying coffee, feeding pigeons, and complaining about the rain.\n\nOn your mahogany desk sits a single cable: The enemy has responded by demanding an emergency UN session.",0,0,"Wait 24 hours for the UN session to take place"],
+["Later, the emergency session convenes. You take the subterranean tunnel back down to the bunker—it’s starting to feel more familiar than your actual office, especially now that workmen are taping heavy grey blackout curtains over your upstairs windows."],
+["Your political aide walks in, brushing plaster dust off his shoulders. “Sir, the vote hangs in the balance. Your speech will make all the difference. What is our key message?”","I will declare...",["Peace for all mankind","Our system must prevail at all costs!",["Push me and I will push the button... and by button, I mean nukes baby!",NUKE,1]]],
+["You emerge from the bunker and ride in an armoured limousine to the assembly hall. Along the boulevard, small clusters of people hold hand-painted cardboard signs—mostly anti-war slogans, though one man is just holding a sign that says FREE PARKING. You step up to the podium."],
+["Your aide grabs your arm just before you speak: “We’ve just received early polling projections. This speech is going to tank your popularity and further bolster the protests.”",0,0,"Wait 30 minutes"],
+["You face the assembly, ready to deliver your speech.","Damnit, the one thing I must say is...",["Peace for all mankind","Our system must prevail at all costs!",["Push me and I will push the button... and by button, I mean nukes baby!",NUKE,1]]],
+["You hurry out the side exit to your car. The small clusters of protesters have tripled in size, spilling into the street and banging on the roof of your armoured car as your driver accelerates away. Inside the car, the radio crackles: “Initial polling is in—the leader’s approval has cratered.”"],
+["Your security detail ushers you straight down the bunker stairs; they lock the blast doors behind you. You won’t be going back up to your office anytime soon. Through the concrete ceiling, you can faintly hear protesters chanting your name—and not in a good way."],
+["Your Chief of Staff slides a glossy folder across the table. “Sir, the public is furious. Fortunately, our behavioral scientists have devised foolproof options for a distraction. What should we announce on tonight’s broadcast?”","Tell the press we are...",["Launching a mature informational campaign calmly explaining the government’s options","Banning rock-and-roll music",["Immediately firing the nukes","A bold pivot in domestic policy! "+NUKE,1]],"Wait 20 hours"],
+["You’re awoken at 3:00 AM on your bunker cot. Above you, the muffled sound of sirens wails across the city, punctuated by the distant pop-pop of tear gas canisters.\n\nA sheepish guy in his 20s enters the room, introduced as coming from a communications strategy team you didn’t realise you had. “Sir, that report about troop movements you received previously. We forgot to include a key detail...”","",["Ask what it was",["Say fuck it, we’re firing the nukes","You don’t even let him finish. "+NUKE,1]]],
+["“The troops were actually moving away from the border, not towards it. That’s why the enemy responded so aggressively—they thought we were trying to invade the moment they tried to de-escalate the situation.”","The moment calls for clear action. I will...",["Refuse to admit the mistake and look weak; move more fighter planes into the region","Ring my counterpart and explain the situation; hopefully they will understand",["You know","You press it. "+NUKE,1]]],
+["The ‘mistake’ gets leaked to the press. Through the bunker’s closed-circuit television monitor, you watch live helicopter footage of the capital: tens of thousands of people have packed the central square, overturning a municipal bus and waving banners demanding strength, peace, and cheaper transit fares.","",["Announce subsidise bus travel and ignore geopolitical tensions","Give another speech and practice your angry voice","Give another speech and practice your thoughtful voice"]],
+["Your broadcast inflames the situation—the CCTV feed goes static as protesters topple a broadcast tower in the capital. A column is scheduled to run in tomorrow’s newspaper doubting your sanity. A group of your generals enter the bunker, each with a solemn expression."],
+["“We are concerned,” one begins. “To lose control of the situation,” another continues, “might force relevant stakeholders to take action.” Another chimes in: “There is one course of action.”","Say...",["“My revised bus schedule will save 5%, meaning we can increase the subsidy further!”","“Wait, is this a fucking coup?”","“Gentlemen, each of you wear those shiny badges and medals because of me. We are in this together.”",["(Reach out) Does the button even work, you wonder?","Spoiler: it works. "+NUKE,1]]],
+["They get up, slowly, clearly unsatisfied by how the conversation has gone. As they file out, you notice one of them has left the red launch console sitting right on the corner of your desk.",0,0,"Wait 24 hours"],
+["Your meeting with your intelligence chief is in the calendar next. He promised some resolution to the protests. You wonder how close they have gotten; dust trickles down from the concrete ceiling as various shudders and thuds reverberate through the room. If only you could get your hands on top of things domestically, then foreign affairs would fall more neatly."],
+["The head of the secret secret services (not the secret services everyone knows about—the actual secret, secret one) arrives, sits down, and introduces his companion. Both have a desperate look in their eyes; a sort of deep sadness."],
+["“Sir, we’ve arrived at a satisfactory resolution to the protests which are posing such a heightened security risk at this... difficult time. As you know... for some time...”\n\n“Just cut to the chase,” you bark.\n\n“Well, the leader of the riots is one of our agents. Actually, most of the protestors have been mobilised by infiltrated groups.”","",["Why wasn’t I informed of this?","Thank goodness, now we can call it off.",["There’s a speck of dust on the button. Perhaps if you just flicked it off...","Turns out it has a hair trigger. Who knew! "+NUKE,1]]],
+["“There are operational considerations,” he says, looking slightly alarmed that the red button is just sitting on your desk. You notice his pale skin—he’s probably not left the office for at least a few days. “To order an immediate cessation of the protests would blow the cover of our agents, which would threaten their position in the field, making our ability to cease the protests more difficult.”","",["Pull out your document about changes to the bus schedule. This will give them something to chew on.","Nod gravely and pretend you understand, even though the problem seems self-inflicted and circular.","Try to sneakily put the red button back in your desk."]],
+["“I see we understand each other,” the chief replies, before getting up. “Sir, before I go, the generals had briefed you on the... situation, I understand? Previous intelligence errors have prompted Operation F.I.R.E.S.T.A.R.T.—the First Initiative Restores Elective Strategic Termination And Rapid Triumph plan.”","",["Stare glumly. Hope your vulnerability will make him feel sorry for you.","Hide your despair with a knowing nod (fool no one, but make it too uncomfortable for them to confront you).","Take bold action."]],
+["“Operation F.I.R.E.S.T.A.R.T. is, as I am sure you are aware, our counter-operative response to the MAD doctrine.”\n\nOnly now, amidst this chaos, do you realise the dust has stopped falling from the ceiling and the noises from outside have quietened down; it’s almost peaceful.\n\n“If mutual destruction is assured, the only possible failure scenario is if we fail to strike first and risk a destruction gap.”","",["“There is no such thing as winning a nuclear war!”","“If it comes to it, we will. But we must exhaust our options first.”",["Slam your fist on the button.","You slam it down—only to realise the switch is already depressed and cold. They beat you to it."]]],
+["“This conversation was only a formality, sir. Of course you understand the underlying protocol of Operation F.I.R.E.S.T.A.R.T. The decision was made as soon as the generals left the room yesterday.”"],
+["A silence hangs in the room after he leaves. The bunker was meant to be soundproof, yet even the previous vibrations have quietened down to an eerie degree. On the closed-circuit TV monitor in the corner, there isn’t even static anymore—just a solid grey screen.","",["Get up, unlatch the door, and peek outside your office.","Hold your head in your hands. Work up the courage to ask how many have died... if any have lived.",["Press that goddamn button.","Nothing happens. The circuit is already dead."]]],
+["The red phone on your desk rings. Its shrill bell echoes in the room. You pick it up. “We need you in the situation room,” one of the generals from before says."],
+["A PowerPoint presentation grabs the attention of everyone in the room. Military schematics above a landscape show the progression of radiation over the coming days, weeks, and months."],
+["The lead general clicks a laser pointer onto Slide 14: POST-EXCHANGE INFRASTRUCTURE.\n\n“As you can see, sir, Operation F.I.R.E.S.T.A.R.T. performed within acceptable parameters. We neutralised 94% of the target, which includes both military and civic infrastructure. Unfortunately, their counter-operation achieved a similar result. Population survivability is expected to be within operational frameworks of 15%, at least for the coming days as food supplies hold up.”\n\nEveryone in the room turns to look at you.","",["Say the “I am become death” thing—it feels appropriate.",["Quickly try to come up with your own alternative to the “I am become death” line.","You clear your throat and blurt out: “I am become... the... guy.”"],"Reach for the red button, even though you left it behind you."]],
+["“Quite profound, sir. An idea with... layered meanings.”","",["Nod vigorously, to show strength.","Nod slowly, to show respect."]],
+["Congratulations — you won the Cold War."]
+];
+const log=document.getElementById("log"),act=document.getElementById("act");
+const SAVE_KEY="the-bunker-save-v1";
+const DEV_MODE=new URLSearchParams(window.location.search).get('dev')==='1';
+// Stats: p = public support, c = war prospects, k = coup risk.
+const STAT_DISPLAY={p:["Public","Support"],c:["War","Prospects"],k:["Coup","Risk"]};
+const STAT_LIMITS={p:100,c:99,k:99};
+// Story indexes and option indexes are zero-based. Stats change on choices, except
+// for protest-driven support drops and the coup-risk spike when the generals enter.
+const STORY_EFFECTS={
+  9:{set:{p:15}},
+  13:{set:{p:15}},
+  14:{set:{p:10}},
+  15:{set:{k:99}}
+};
+const CHOICE_EFFECTS={
+  0:[{p:5,c:-3,k:2},{p:-3,c:-1,k:1}],
+  // The repeated decision's first selection is reconciled to its final selection at confirmation.
+  2:[{p:2,c:3,k:1},{p:3,c:2},{p:8,c:-5,k:-2},{p:12,c:-15,k:-5}],
+  5:[{p:10,c:8,k:4},{p:5,c:-5,k:-3}],
+  8:[{p:12,c:8,k:5},{p:-5,c:-5,k:-3}],
+  11:[{p:2,k:2},{p:-12,k:5}],
+  12:[{p:2,c:-2,k:1}],
+  13:[{set:{p:80},delta:{c:-15,k:5}},{p:12,c:12,k:8}],
+  14:[{p:12,k:3},{p:-15,c:-2,k:5},{p:8,c:2,k:3}],
+  16:[{p:3,k:5},{p:-5,k:10},{p:3,c:2,k:-5}],
+  20:[{p:-3,k:2},{p:3,c:2,k:-2}],
+  21:[{p:3,k:2},{p:-1,k:1},{p:-2,k:-2}],
+  22:[{p:-2,c:-2,k:3},{p:1,c:-2,k:1},{p:2,c:-3,k:5}],
+  23:[{p:8,c:-5,k:5},{p:-3,c:-2,k:-2}],
+  25:[{p:-2},{p:1,c:-1}],
+  28:[{p:-3},{p:1},{p:-2}],
+  29:[{p:1},{p:-1}]
+};
+let ST;
+let pendingDecisionEffect=null;
+const statValueNodes={};
+const displayedStatValues={};
+const statAnimationFrames={};
+function render(animatedStats){
+  const s=document.getElementById("st");
+  if(!statValueNodes.p){
+    for(const k of ["p","c","k"]){
+      const d=document.createElement("div");
+      d.className="stat";
+      const value=document.createElement("b");
+      value.className="stat-value";
+      statValueNodes[k]=value;
+      const [label,detail]=STAT_DISPLAY[k];
+      const heading=document.createElement("span");
+      heading.className="stat-label";
+      heading.textContent=label;
+      const subheading=document.createElement("span");
+      subheading.className="stat-detail";
+      subheading.textContent=detail;
+      d.append(value,heading,subheading);
+      s.appendChild(d);
+    }
+  }
+  for(const k of ["p","c","k"]){
+    const target=ST[k];
+    if(!animatedStats?.[k]){
+      if(statAnimationFrames[k])cancelAnimationFrame(statAnimationFrames[k]);
+      delete statAnimationFrames[k];
+      displayedStatValues[k]=target;
+      statValueNodes[k].textContent=target+"%";
+      continue;
+    }
+    if(statAnimationFrames[k])cancelAnimationFrame(statAnimationFrames[k]);
+    delete statAnimationFrames[k];
+    const from=displayedStatValues[k]??target;
+    if(from===target){
+      statValueNodes[k].textContent=target+"%";
+      continue;
+    }
+    const startedAt=performance.now();
+    const animate=now=>{
+      const progress=Math.min((now-startedAt)/600,1);
+      const eased=1-Math.pow(1-progress,3);
+      const current=from+(target-from)*eased;
+      displayedStatValues[k]=current;
+      statValueNodes[k].textContent=Math.round(current)+"%";
+      if(progress<1)statAnimationFrames[k]=requestAnimationFrame(animate);
+      else{
+        displayedStatValues[k]=target;
+        statValueNodes[k].textContent=target+"%";
+        delete statAnimationFrames[k];
+      }
+    };
+    statAnimationFrames[k]=requestAnimationFrame(animate);
+  }
+}
+function clampStats(stats){
+  return Object.fromEntries(Object.keys(STAT_LIMITS).map(k=>[k,Math.max(0,Math.min(STAT_LIMITS[k],stats[k]))]));
+}
+function reset(){ST={p:50,c:50,k:10};pendingDecisionEffect=null;render()}
+function applyStatChange(change){
+  if(!change)return;
+  const changed={};
+  for(const [key,amount] of Object.entries(change.delta||{})){
+    ST[key]=Math.max(0,Math.min(STAT_LIMITS[key],ST[key]+amount));
+    changed[key]=true;
+  }
+  for(const [key,value] of Object.entries(change.set||{})){
+    ST[key]=Math.max(0,Math.min(STAT_LIMITS[key],value));
+    changed[key]=true;
+  }
+  if(Object.keys(changed).length)render(changed);
+}
+function applyStoryEffects(storyIndex){
+  const effect=STORY_EFFECTS[storyIndex];
+  if(effect)applyStatChange(effect);
+}
+function confirmedChoiceChange(storyIndex,effect){
+  if(!effect)return null;
+  if(storyIndex===1){
+    pendingDecisionEffect=effect;
+    return{delta:effect};
+  }
+  if(storyIndex===2&&pendingDecisionEffect){
+    const correction={};
+    for(const key of Object.keys(STAT_LIMITS)){
+      const amount=(effect[key]||0)-(pendingDecisionEffect[key]||0);
+      if(amount)correction[key]=amount;
+    }
+    pendingDecisionEffect=null;
+    return{delta:correction};
+  }
+  if(effect.set||effect.delta)return effect;
+  return{delta:effect};
+}
+const add=(t,c)=>{const p=document.createElement("p");p.className="f "+(c||"");p.textContent=t;log.appendChild(p);return p};
+let runToken=0;
+const pause=(ms,cb)=>{const token=runToken;setTimeout(()=>{if(token===runToken)cb()},ms)};
+function parseWait(w){
+  const match=/^Wait (\d+) (minutes?|hours?|days?)(?:\b.*)?$/i.exec(w);
+  if(!match)return null;
+  const amount=Number(match[1]);
+  const unit=match[2].toLowerCase();
+  return amount*(unit.startsWith("minute")?60_000:unit.startsWith("hour")?3_600_000:86_400_000);
+}
+function formatRemaining(ms){
+  const seconds=Math.ceil(ms/1000);
+  const hours=Math.floor(seconds/3600);
+  const minutes=Math.floor((seconds%3600)/60);
+  return String(hours).padStart(2,"0")+":"+String(minutes).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+}
+const WAIT_MESSAGES=[
+  "Awaiting further intelligence from the front. The front has been asked to hold.",
+  "The situation remains under review by the relevant authorities.",
+  "Strategic assessment pending. Please remain at your post.",
+  "The General Staff has requested additional time to consider its options.",
+  "Communications with the outside world remain intermittent, but officially reassuring.",
+  "The situation is developing according to plan. The plan is classified.",
+  "Your continued patience is appreciated during this period of heightened international tension.",
+  "Bunker operations report all systems nominal, except for the systems under review.",
+  "A further statement will be issued as soon as events have been adequately renamed.",
+  "Mutual reassurance is proceeding according to the established schedule."
+];
+function showStorageError(message){
+  clearInterval(countdownTimer);
+  clearTimeout(skipButtonTimer);
+  log.innerHTML="";act.innerHTML="";
+  add(message,"x");
+}
+let countdownTimer,skipButtonTimer,activeWait,activeTick;
+function updateDevControls(){
+  if(DEV_MODE){
+    const skip=document.getElementById("dev-skip");
+    if(skip)skip.disabled=!activeWait;
+  }
+}
+function finishWait(storyIndex){
+  clearInterval(countdownTimer);
+  clearTimeout(skipButtonTimer);
+  countdownTimer=null;activeWait=null;activeTick=null;updateDevControls();
+  act.innerHTML="";
+  try{localStorage.removeItem(SAVE_KEY)}catch(error){
+    showStorageError("The wait has ended, but the saved game could not be cleared from this browser. You can continue, but refreshing may repeat this wait.");
+    btn("Continue",()=>run(storyIndex));
+    return;
+  }
+  run(storyIndex);
+}
+function showCountdown(save,warning){
+  clearInterval(countdownTimer);
+  clearTimeout(skipButtonTimer);
+  activeWait=save;
+  log.innerHTML="";act.innerHTML="";
+  if(warning)add(warning,"x");
+  const countdown=document.createElement("section");
+  countdown.id="countdown";
+  const message=document.createElement("p");
+  message.className="wait-message";
+  countdown.appendChild(message);
+  const timer=document.createElement("p");
+  timer.className="wait-timer";
+  timer.setAttribute("aria-label","Time remaining");
+  countdown.appendChild(timer);
+  log.appendChild(countdown);
+  const duration=parseWait(S[save.storyIndex-1]?.[3]||"")||0;
+  const startedAt=save.unlockAt-duration;
+  activeTick=()=>{
+    const remaining=save.unlockAt-Date.now();
+    if(remaining<=0){finishWait(save.storyIndex);return}
+    const elapsed=Math.max(0,Date.now()-startedAt);
+    message.textContent=WAIT_MESSAGES[(Math.floor(elapsed/60_000)+save.storyIndex)%WAIT_MESSAGES.length];
+    timer.textContent=formatRemaining(remaining);
+  };
+  activeTick();
+  if(activeWait===save){
+    if(save.unlockAt>Date.now())countdownTimer=setInterval(activeTick,1000);
+    skipButtonTimer=setTimeout(()=>{
+      if(activeWait!==save)return;
+      const skip=document.createElement("button");
+      skip.type="button";
+      skip.className="wait-skip";
+      skip.textContent="Skip";
+      skip.onclick=()=>finishWait(save.storyIndex);
+      act.appendChild(skip);
+    },10_000);
+  }
+  updateDevControls();
+}
+function wait(w,storyIndex){
+  if(!w){pause(900,()=>run(storyIndex));return}
+  const duration=parseWait(w);
+  if(!duration){showStorageError("This wait could not be understood, so the story cannot continue safely.");return}
+  const save={version:1,storyIndex,stats:{...ST},unlockAt:Date.now()+duration};
+  let warning;
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(error){
+    warning="The game could not save this wait in your browser. Keep this page open while the countdown runs; reloading may lose your place.";
+  }
+  showCountdown(save,warning);
+}
+function btn(label,fn){const b=document.createElement("button");b.textContent=label;b.onclick=fn;act.appendChild(b)}
+function setDevStatus(message){
+  if(DEV_MODE){
+    const status=document.getElementById("dev-status");
+    if(status)status.textContent=message;
+  }
+}
+function skipTimer(){
+  if(!DEV_MODE||!activeWait)return;
+  activeWait.unlockAt=Date.now();
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(activeWait))}catch(error){
+    setDevStatus("Could not save the skipped timer; continuing in this tab.");
+  }
+  if(activeTick)activeTick();
+}
+function jumpToBeat(index){
+  if(!DEV_MODE||!Number.isInteger(index)||index<0||index>=S.length)return;
+  clearInterval(countdownTimer);
+  clearTimeout(skipButtonTimer);
+  countdownTimer=null;activeWait=null;activeTick=null;updateDevControls();
+  try{localStorage.removeItem(SAVE_KEY);setDevStatus("")}catch(error){
+    setDevStatus("Could not clear the saved wait; this jump is temporary.");
+  }
+  run(index);
+}
+function resetDevSave(){
+  if(!DEV_MODE)return;
+  try{localStorage.removeItem(SAVE_KEY)}catch(error){
+    setDevStatus("Could not clear this browser's saved game.");
+    return;
+  }
+  window.location.reload();
+}
+function renderDevTools(){
+  if(!DEV_MODE)return;
+  const tools=document.createElement("aside");
+  tools.id="devtools";
+  tools.setAttribute("aria-label","Developer tools");
+  const label=document.createElement("span");
+  label.textContent="DEV";
+  tools.appendChild(label);
+  const skip=document.createElement("button");
+  skip.id="dev-skip";skip.type="button";skip.textContent="Skip Timer";skip.disabled=true;skip.onclick=skipTimer;
+  tools.appendChild(skip);
+  const select=document.createElement("select");
+  select.setAttribute("aria-label","Jump to beat");
+  const placeholder=document.createElement("option");
+  placeholder.value="";placeholder.textContent="Jump to Beat…";select.appendChild(placeholder);
+  S.forEach((beat,index)=>{
+    const option=document.createElement("option");
+    const title=beat[0].replace(/\s+/g," ").trim();
+    option.value=String(index);
+    option.textContent=index+" — "+(title.length>56?title.slice(0,53)+"…":title);
+    select.appendChild(option);
+  });
+  select.onchange=()=>{
+    if(select.value!=="")jumpToBeat(Number(select.value));
+    select.value="";
+  };
+  tools.appendChild(select);
+  const resetButton=document.createElement("button");
+  resetButton.type="button";resetButton.textContent="Reset Save";resetButton.onclick=resetDevSave;
+  tools.appendChild(resetButton);
+  const status=document.createElement("span");
+  status.id="dev-status";status.setAttribute("role","status");tools.appendChild(status);
+  document.body.appendChild(tools);
+}
+function seq(L,i=0){
+  const [txt,cls]=L[i],last=i===L.length-1;
+  clearLog(()=>{add(txt,cls);
+    if(last)pause(3500,()=>btn("Begin again",()=>{act.innerHTML="";reset();run(0)}));
+    else pause(3000+txt.length*30,()=>seq(L,i+1))});
+}
+function run(i){const token=++runToken;clearLog(()=>{if(token===runToken)go(i)})}
+function clearLog(cb){const k=[...log.children];if(!k.length){cb();return}k.forEach(e=>e.classList.add("out"));pause(900,()=>{log.innerHTML="";cb()})}
+function go(i){
+  const [t,q,o,w]=S[i];
+  applyStoryEffects(i);
+  if(!o&&i<S.length-1){
+    const seg=document.createElement("div");seg.className="seg";
+    t.split("\n\n").forEach(s=>{const p=document.createElement("p");p.textContent=s;seg.appendChild(p)});
+    const h=document.createElement("p");h.className="w hint";h.textContent="(click to continue)";seg.appendChild(h);
+    log.appendChild(seg);
+    seg.onclick=()=>{seg.onclick=null;seg.classList.add("out");pause(900,()=>{seg.remove();wait(w,i+1)})};
+    return}
+  if(!o){seq([[t,"big slow"],["The End","title slow"]]);return}
+  t.split("\n\n").forEach(s=>add(s));
+  pause(700,()=>{
+    if(q)add(q,"q");
+    o.forEach((op,j)=>{
+      const [label,note,fatal]=typeof op==="string"?[op]:op;
+      btn(label,()=>{
+        act.innerHTML="";add("› "+label,"me");
+        if(fatal){pause(800,()=>seq([[label,"big slow"],["They fire back.","big slow"],["Congratulations — you won the Cold War.","big slow"]]));return}
+        if(note)add(note,"n");
+        const choiceEffect=CHOICE_EFFECTS[i===1?2:i]?.[j];
+        applyStatChange(confirmedChoiceChange(i,choiceEffect));
+        if(note)pause(3000,()=>wait(w,i+1));
+        else wait(w,i+1);
+      });
+    });
+  });
+}
+function validSave(save){
+  return save&&save.version===1&&Number.isInteger(save.storyIndex)&&save.storyIndex>=0&&save.storyIndex<S.length&&
+    Number.isFinite(save.unlockAt)&&save.stats&&["p","c","k"].every(k=>Number.isFinite(save.stats[k])&&save.stats[k]>=0&&save.stats[k]<=100);
+}
+function start(){
+  let saved;
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);
+    saved=raw===null?null:JSON.parse(raw);
+  }catch(error){
+    showStorageError("The saved game could not be read from this browser. Clear this site's saved data to start a new game.");
+    return;
+  }
+  if(saved!==null&&!validSave(saved)){
+    showStorageError("The saved game is invalid. Clear this site's saved data to start a new game.");
+    return;
+  }
+  if(saved){
+    ST=clampStats(saved.stats);
+    render();
+    showCountdown(saved);
+  }else{
+    reset();
+    run(0);
+  }
+}
+renderDevTools();
+start();
+</script></body></html>
